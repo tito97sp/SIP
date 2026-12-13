@@ -7,7 +7,7 @@ import string
 import time
 
 # local module imports
-from helpers import get_cpu_temp, check_login #  , password_hash
+from helpers import get_cpu_temp, check_login, password_hash
 import gv  # Gain access to sip's settings
 from urls import urls  # Gain access to sip's URL list
 import web
@@ -171,7 +171,7 @@ class get_logs(ProtectedPage):  # /jl
 
                 pid = int(pid)
                 station = int(event[u"station"])
-                duration = string.split(event[u"duration"], ":")
+                duration = event[u"duration"].split(u":")
                 duration = (int(duration[0]) * 60) + int(duration[1])
                 timestamp = (
                     int(
@@ -212,11 +212,11 @@ class set_password:
         if not (u"pw" in qdict) or not (u"npw" in qdict) or not (u"cpw" in qdict):
             return json.dumps({u"result": 3})
 
-        if password_hash(qdict[u"pw"]) == gv.sd[u"password"]:
+        if password_hash(qdict[u"pw"]) == gv.sd[u"passphrase"]:
             if qdict[u"npw"] == "":
                 return json.dumps({u"result": 3})
             elif qdict[u"cpw"] != u"" and qdict[u"cpw"] == qdict[u"npw"]:
-                gv.sd[u"password"] = password_hash(qdict[u"npw"])
+                gv.sd[u"passphrase"] = password_hash(qdict[u"npw"])
             else:
                 return json.dumps({u"result": 4})
         else:

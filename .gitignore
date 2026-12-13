@@ -16,8 +16,12 @@ web/
 !/plugins/signaling_examples.py
 !/plugins/system_update.py
 !/plugins/plugin_manager.py
+!/plugins/mobile_bridge.py
+!/plugins/_ble_bridge.py
+!/plugins/manifests/
 /plugins/manifests/*
 !/plugins/manifests/proto.manifest
+!/plugins/manifests/mobile_bridge.manifest
 /templates/*
 !/templates/base.html
 !/templates/home.html
@@ -31,6 +35,7 @@ web/
 !/templates/proto.html
 !/templates/restarting.html
 !/templates/runonce.html
+!/templates/mobile_bridge.html
 /static/docs/plugins/*
 !/static/docs/plugins/proto-docs.html
 !/static/docs/plugins/system_update-docs.html

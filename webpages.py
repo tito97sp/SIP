@@ -399,7 +399,7 @@ class change_stations(ProtectedPage):
             if "s" + str(i) in qdict:
                 names.append(qdict["s" + str(i)])
             else:
-                names.append("S" + "{:0>2d}".format(iu + 1))
+                names.append("S" + "{:0>2d}".format(i + 1))
         gv.snames = names
         jsave(names, "snames")
         jsave(gv.sd, "sd")

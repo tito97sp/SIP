@@ -1,0 +1,70 @@
+$def with(settings, ble_name, uri, qr_svg, ble)
+
+$var title: $_(u'SIP Mobile App Bridge')
+$var page: mobile_bridge
+<script>
+    jQuery(document).ready(function(){
+        jQuery("#cSubmit").click(function() { jQuery("#pluginForm").submit(); });
+        jQuery("#cNewPin").click(function() {
+            if (confirm($:{json.dumps(_(u'Generate a new PIN? Phones paired with the old PIN must scan the new QR code.'), ensure_ascii=False)})) {
+                window.location = "/mobile-bridge-save?new_pin=1";
+            }
+        });
+        jQuery("#cPrint").click(function() { window.print(); });
+    });
+</script>
+<style>
+    @media print { #pluginForm, .controls, #header, #footer, #nav { display: none; } }
+    .qrLabel { border: 2px dashed #888; display: inline-block; padding: 12px; text-align: center; margin: 10px 0; }
+    .qrLabel .big { font-size: 1.4em; font-weight: bold; }
+</style>
+
+<div id="plugin">
+    <div class="title">$_(u'Mobile App Bridge')</div>
+
+    <p>$_(u'Scan this code with the SIP mobile app to add this controller. Print it and stick it inside the controller box.')</p>
+
+    <div class="qrLabel">
+        <div class="big">$gv.sd['name']</div>
+        $if qr_svg:
+            $:qr_svg
+        $else:
+            <p><b>$_(u'QR library not installed.')</b> $_(u'Run'): <code>sudo pip3 install segno</code></p>
+            <p style="word-break: break-all; max-width: 420px;"><code>$uri</code></p>
+        <div>$_(u'Bluetooth'): <b>$ble_name</b> &nbsp; PIN: <b>$settings['pin']</b></div>
+        $if settings['hotspot_ssid']:
+            <div>Wi-Fi: <b>$settings['hotspot_ssid']</b> &nbsp; IP: <b>$settings['hotspot_ip']</b></div>
+    </div>
+
+    <div class="controls">
+        <button id="cPrint" class="submit"><b>$_(u'Print label')</b></button>
+        <button id="cNewPin" class="cancel danger">$_(u'New PIN')</button>
+    </div>
+
+    <p>$_(u'Bluetooth status'):
+    $if not ble['enabled']:
+        $_(u'disabled')
+    $elif ble['running']:
+        <b style="color:green">$_(u'advertising')</b>
+    $else:
+        <b style="color:red">$_(u'not running')</b> $ble['error']
+    </p>
+
+    <form id="pluginForm" action="/mobile-bridge-save" method="get">
+        <table class="optionList">
+            <tr><td>$_(u'Enable Bluetooth (restart SIP to apply)')</td>
+                <td><input type="checkbox" name="ble_enabled" ${"checked" if settings['ble_enabled'] else ""}></td></tr>
+            <tr><td>$_(u'Bluetooth packet size (bytes)')</td>
+                <td><input type="number" name="ble_chunk" min="20" max="500" value="$settings['ble_chunk']"></td></tr>
+            <tr><td>$_(u'Hotspot Wi-Fi name (SSID)')</td>
+                <td><input type="text" name="hotspot_ssid" value="$settings['hotspot_ssid']"></td></tr>
+            <tr><td>$_(u'Hotspot Wi-Fi password')</td>
+                <td><input type="text" name="hotspot_psk" value="$settings['hotspot_psk']"></td></tr>
+            <tr><td>$_(u'Controller IP on the hotspot')</td>
+                <td><input type="text" name="hotspot_ip" value="$settings['hotspot_ip']"></td></tr>
+        </table>
+    </form>
+</div>
+<div class="controls">
+    <button id="cSubmit" class="submit"><b>$_(u'Submit')</b></button>
+</div>

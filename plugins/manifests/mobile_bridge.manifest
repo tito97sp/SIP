@@ -1,0 +1,13 @@
+Description: Bridge for the SIP mobile app. Adds a Bluetooth Low Energy link (PIN protected),
+a configuration export/import API (/api/v1/config) and a printable pairing QR code.
+Requires on Raspberry Pi OS: sudo tools/mobile_bridge/setup.sh ble  (installs bless and segno)
+Optional Wi-Fi hotspot:       sudo tools/mobile_bridge/setup.sh hotspot
+
+##### List all plugin files below preceded by a blank line [file_name.ext path] relative to SIP directory #####
+
+mobile_bridge.py plugins
+_ble_bridge.py plugins
+mobile_bridge.html templates
+mobile_bridge.json data (generated)
+mobile_bridge.manifest plugins/manifests
+setup.sh tools/mobile_bridge
