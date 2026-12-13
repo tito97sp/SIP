@@ -75,11 +75,15 @@ La app tiene un **modo demo** con un SIP simulado para probarla sin hardware.
 ```bash
 sudo python3 -u sip.py            # a mano, puerto guardado en Options (80 por defecto)
 python3 -u sip.py --port 8080     # otro puerto para esta ejecución (sin sudo por encima de 1024)
+python3 -u sip.py --host 0.0.0.0  # escuchar en todas las IPv4 (127.0.0.1 = solo este equipo)
 python3 sip.py --help
 ```
 
 - Sin librería GPIO (PC, WSL) SIP funciona igual pero no activa relés: útil para probar.
-- En WSL, si la escucha IPv6 falla, crea antes `data/sd.json` con `{"htp": 8080, "htip": "0.0.0.0"}`.
+- En WSL, si el navegador de Windows no llega a SIP, usa `--host 0.0.0.0` y abre `http://<IP de WSL>:8080`
+  (`hostname -I` en WSL), reenvía el puerto desde la pestaña *Ports* de VS Code, o activa
+  `networkingMode=mirrored` en `.wslconfig`.
+- `--port` y `--host` solo valen para esa ejecución; si guardas *Options* en la web, quedan guardados.
 - Arranque automático sin systemd: `sudo crontab -e` y
   `@reboot sleep 20 && cd /home/pi/SIP && python3 -u sip.py >> sip.log 2>&1`.
 - Fuera de systemd, *Restart* y los cambios de puerto reinician el proceso con los mismos argumentos.

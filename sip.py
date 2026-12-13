@@ -31,25 +31,38 @@ def parse_args(argv):
         help=u"HTTP port for this run, instead of the one in Options "
              u"(saving Options in the web UI stores it)",
     )
+    parser.add_argument(
+        u"--host", metavar=u"ADDRESS",
+        help=u"IP address to listen on for this run: 0.0.0.0 = all IPv4, "
+             u":: = all IPv6 and usually IPv4 (default from Options), "
+             u"127.0.0.1 = this machine only",
+    )
     args = parser.parse_args(argv)
+    if args.host is not None and not args.host.strip():
+        parser.error(u"--host cannot be empty")
     if args.port is not None and not 1 <= args.port <= 65535:
         parser.error(u"--port must be between 1 and 65535")
     return args
 
 
+# Parse before importing anything that prints (so --help is clean). web.py
+# imports this file a second time as module "sip"; by then sys.argv holds no
+# options, and gv already has launch_argv, so nothing below runs twice.
+launch_args = parse_args(sys.argv[1:])
+# Kept for restart(); removed from sys.argv because the cgi module reads
+# sys.argv[1] as a query string when a request has none.
+_launch_argv = [os.path.abspath(__file__)] + sys.argv[1:]
+del sys.argv[1:]
+
 # local module imports
 import gv
 
-# web.py imports this file a second time as module "sip": parse the command
-# line only once.
 if not hasattr(gv, u"launch_argv"):
-    launch_args = parse_args(sys.argv[1:])
-    # Kept for restart(); removed from sys.argv because the cgi module reads
-    # sys.argv[1] as a query string when a request has none.
-    gv.launch_argv = [os.path.abspath(__file__)] + sys.argv[1:]
-    del sys.argv[1:]
+    gv.launch_argv = _launch_argv
     if launch_args.port is not None:
         gv.sd[u"htp"] = launch_args.port
+    if launch_args.host is not None:
+        gv.sd[u"htip"] = launch_args.host.strip()
 from gpio_pins import set_output
 from helpers import (
     check_rain,

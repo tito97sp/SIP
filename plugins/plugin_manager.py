@@ -48,7 +48,7 @@ def get_permissions():
         permissions = []
         files = subprocess.check_output([u"ls", u"plugins"])
         files = files.decode(u'utf-8') #  to unicode string
-        installed = [f for f in list(files.split(u"\n")) if re.match("[^_].+\.py$", f)]
+        installed = [f for f in list(files.split(u"\n")) if re.match(r"[^_].+\.py$", f)]
         pm = installed.index(u"plugin_manager.py")
         del installed[pm]  #  Remove this plugin from list
         for p in installed:
