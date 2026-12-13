@@ -170,22 +170,34 @@ def restart(wait=1, block=False):
 
         gv.srvals = [0] * (gv.sd[u"nst"])
         set_output()
-        if gv.use_pigpio:
-            pass
-        else:
-            GPIO.cleanup()
+        if not gv.use_pigpio:
+            try:
+                GPIO.cleanup()
+            except Exception:  # no GPIO library (PC, WSL)
+                pass
         time.sleep(wait)
         try:
             print(_(u"Restarting..."))
         except Exception:
             pass
         gv.restarted = 0
-        pid = os.getpid()
-        command = u"systemctl status " + str(pid)
-        output = str(subprocess.check_output(command.split()))
-        unit_name = output.split()[1]
-        command = u"systemctl restart " + unit_name
-        subprocess.Popen(command.split())
+        unit_name = u""
+        try:
+            pid = os.getpid()
+            command = u"systemctl status " + str(pid)
+            output = subprocess.check_output(command.split()).decode(u"utf-8", u"replace")
+            unit_name = output.split()[1]
+        except Exception:
+            pass
+        if unit_name.endswith(u".service"):
+            command = u"systemctl restart " + unit_name
+            subprocess.Popen(command.split())
+        else:
+            # Not started by systemd (manual start, cron, WSL...): restart in place
+            # with the same command line, --port included.
+            argv = getattr(gv, u"launch_argv", None) or [os.path.abspath(u"sip.py")]
+            sys.stdout.flush()
+            os.execv(sys.executable, [sys.executable, u"-u"] + argv)
     else:
         t = Thread(target=restart, args=(wait, True))
         t.start()

@@ -15,6 +15,9 @@ To install, simply clone SIP into the /home/pi/ directory of your Raspberry Pi:\
 `sudo git clone https://github.com/Dan-in-CA/SIP.git`\
 If you are running Raspbian Lite you may need to install git first with:\
 `sudo apt-get install git`.\
+To run SIP by hand instead of as a service: `sudo python3 sip.py`. Use `python3 sip.py --port 8080` to choose\
+the HTTP port for that run (no `sudo` needed above port 1024). Without a GPIO library (a PC, WSL) SIP runs normally\
+but switches no relays.\
 For setup and usage instructions see the SIP [documentation  wiki](https://github.com/Dan-in-CA/SIP/wiki).
 
 ### Hardware support:
