@@ -38,7 +38,14 @@ languages = {
 
 def get_system_lang():
     """Return default system locale language"""
-    lc, encoding = locale.getdefaultlocale()
+    # locale.getdefaultlocale() is deprecated (removed in Python 3.15).
+    try:
+        lc = locale.getlocale()[0]
+    except ValueError:
+        lc = None
+    if not lc:
+        lc = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG")
+        lc = lc.split(".")[0] if lc and lc not in ("C", "POSIX") else None
     if lc:
         return lc
     else:

@@ -4,7 +4,10 @@ Web API (wrapper around WSGI)
 """
 from __future__ import print_function
 
-import cgi
+try:
+    import cgi
+except ImportError:  # Python 3.13+ removed the cgi module
+    from . import _legacy_cgi as cgi
 import pprint
 import sys
 import tempfile

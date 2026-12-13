@@ -327,14 +327,20 @@ class Parser:
             i = iter([text])
             readline = lambda: next(i)
             end = None
-            for t in tokenize.generate_tokens(readline):
-                t = storage(type=t[0], value=t[1], begin=t[2], end=t[3])
-                if end is not None and end != t.begin:
-                    _, x1 = end
-                    _, x2 = t.begin
-                    yield storage(type=-1, value=text[x1:x2], begin=end, end=t.begin)
-                end = t.end
-                yield t
+            try:
+                for t in tokenize.generate_tokens(readline):
+                    t = storage(type=t[0], value=t[1], begin=t[2], end=t[3])
+                    if end is not None and end != t.begin:
+                        _, x1 = end
+                        _, x2 = t.begin
+                        yield storage(type=-1, value=text[x1:x2], begin=end, end=t.begin)
+                    end = t.end
+                    yield t
+            except tokenize.TokenError:
+                # Python 3.12+ tokenizes the rest of the line eagerly and fails on
+                # template text such as the quote in value="$x['k']". The
+                # expression itself has already been read by then: stop here.
+                return
 
         class BetterIter:
             """Iterator like object with 2 support for 2 look aheads."""

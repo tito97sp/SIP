@@ -4,12 +4,18 @@ from __future__ import absolute_import, division, print_function
 __metaclass__ = type
 
 try:
-    import pkg_resources
+    from importlib.metadata import version as _dist_version  # Python 3.8+
 except ImportError:
-    pass
+    try:
+        from pkg_resources import get_distribution
+
+        def _dist_version(name):
+            return get_distribution(name).version
+    except ImportError:
+        _dist_version = None
 
 
 try:
-    __version__ = pkg_resources.get_distribution('cheroot').version
+    __version__ = _dist_version('cheroot')
 except Exception:
     __version__ = 'unknown'

@@ -27,9 +27,24 @@ stick it inside the controller box. *New PIN* invalidates old labels.
 Notes:
 
 * Hotspot mode turns `wlan0` into an access point; use Ethernet for maintenance with internet.
-* SIP's bundled web.py needs the `cgi` module, removed in Python 3.13 (Raspberry Pi OS Trixie).
-  There, install it with `sudo pip3 install --break-system-packages legacy-cgi`.
+* Python: SIP runs on Python 3.11 to 3.14 (Raspberry Pi OS Bookworm and Trixie) with no extra
+  packages; the bundled web.py carries its own copy of the `cgi` module removed in Python 3.13.
 * Protocol and configuration format: see the mobile app repository, `docs/`.
+
+## Supported boards
+
+| Board | SIP + app bridge | Notes |
+|-------|------------------|-------|
+| Pi 3 / 4 / 5 | Yes | Reference hardware. |
+| Pi Zero 2 W | Yes | Recommended low-cost option: 4 cores, 512 MB, Wi-Fi + Bluetooth on board. |
+| Pi Zero W / WH | Yes, slower | Single ARMv6 core: SIP takes ~30 s to start and pages load in 1-2 s. Use Raspberry Pi OS Lite (32-bit). |
+| Pi Zero (no W) | Not useful | No Wi-Fi or Bluetooth: the app cannot reach it without a USB dongle. |
+| Pico / Pico W / Pico 2 W | No | Microcontroller without Linux (264-520 KB RAM): cannot run SIP or CPython. It would need a separate firmware. |
+
+SIP uses about 45 MB of RAM and almost no CPU when idle; the Bluetooth bridge adds about 20 MB.
+On Zero boards the hotspot and Bluetooth share one radio: both work at the same time, with lower
+Wi-Fi throughput, which the app does not need. Use a good power supply (5 V / 2.5 A): the relay
+board and the radio draw current at the same time.
 
 ## Tests
 
