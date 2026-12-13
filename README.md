@@ -1,48 +1,127 @@
-# SIP
-###### **S**ustainable **I**rrigation **P**latform
+# SIP Riego
 
-SIP is a free Raspberry Pi based Python program for controlling irrigation systems ( sprinkler, drip, etc ). It uses web technology to provide an intuitive user interface (UI) in several languages. The UI can be accessed in your favorite browser on desktop, laptop, and mobile devices.
-SIP has also been used to control pumps, lights, and other Irrigation related equipment.
+Controlador de riego para Raspberry Pi pensado para **fincas sin internet**. Se maneja desde el
+navegador o desde la app móvil **SIP Riego**, por el Wi-Fi propio de la Pi o por **Bluetooth**, sin que
+ni la Pi ni el teléfono necesiten conexión a internet.
 
-The core program is very versatile and there is a growing number of available plugins for added functionality.
+Es un fork de [SIP (Sustainable Irrigation Platform)](https://github.com/Dan-in-CA/SIP) con estos
+añadidos:
 
-### Software support:
-Starting with version 4, SIP can run under Python 2.7 and Python 3 (tested up to Python 3.14).\
-Most of the required Python packages and modules such as web.py and Cheroot are included in SIP's GitHub repository.\
-Installing SIP by cloning from GitHub enables easy upgrades via `git pull` on the command line or by using the included `System_Update` plugin.
+- **App móvil** ([SIP-movile-app](https://github.com/tito97sp/SIP-movile-app)): estado, riego manual,
+  programas, ejecución única, registro, opciones y estaciones. Se empareja con el QR de la etiqueta
+  de la caja.
+- **Plugin `mobile_bridge`**: pasarela Bluetooth LE con PIN, hotspot Wi-Fi, etiqueta QR, y
+  exportación e importación de la configuración completa en JSON.
+- **Python 3.11 a 3.14** (Raspberry Pi OS Bookworm y Trixie), sin dependencias extra.
+- **`--port`** y reinicio sin systemd: se puede ejecutar a mano, con cron o en un PC/WSL para pruebas.
 
-To install, simply clone SIP into the /home/pi/ directory of your Raspberry Pi:\
-`sudo git clone https://github.com/Dan-in-CA/SIP.git`\
-If you are running Raspbian Lite you may need to install git first with:\
-`sudo apt-get install git`.\
-To run SIP by hand instead of as a service: `sudo python3 sip.py`. Use `python3 sip.py --port 8080` to choose\
-the HTTP port for that run (no `sudo` needed above port 1024). Without a GPIO library (a PC, WSL) SIP runs normally\
-but switches no relays.\
-For setup and usage instructions see the SIP [documentation  wiki](https://github.com/Dan-in-CA/SIP/wiki).
+```
+ Teléfono (app SIP Riego)                  Raspberry Pi
+ ┌──────────────────────┐   Wi-Fi hotspot   ┌──────────────────────────────┐
+ │ Wi-Fi  ── HTTP ──────┼──────────────────▶│ SIP (web + API, puerto 80)   │──▶ relés / GPIO
+ │ Bluetooth ── BLE ────┼──────────────────▶│ mobile_bridge ─▶ HTTP local  │
+ └──────────────────────┘   PIN de 6 cifras └──────────────────────────────┘
+```
 
-### Hardware support:
-SIP is developed and tested on [Raspberry Pi](https://www.raspberrypi.org/products/) although there is limited support for Beagle Bone Black and Odroid-C2. It has been tested on most Raspberry Pi models including Pi Zero.
+## Hardware
 
-There are a number of options for connecting SIP to an irrigation system including [relay boards](https://www.sainsmart.com/products/8-channel-5v-relay-module) and [hats](https://www.seeedstudio.com/DockerPi-4-Channel-Relay-p-4096.html) connected directly to the Pi's GPIO pins as well as OpenSprinkler boards and a DIY [shift register interface](https://github.com/Dan-in-CA/sip/wiki/Relay-interface) that can support a large number of stations while using only 4 GPIO pins.
+| Placa | Funciona | Notas |
+|-------|----------|-------|
+| Pi 3 / 4 / 5 | Sí | Referencia. |
+| Pi Zero 2 W | Sí | Opción económica recomendada: Wi-Fi y Bluetooth integrados. |
+| Pi Zero W / WH | Sí, más lenta | Arranque de ~30 s; usar Raspberry Pi OS Lite de 32 bits. |
+| Pi Zero (sin W) | No | Sin Wi-Fi ni Bluetooth. |
+| Pico / Pico W | No | Microcontrolador sin Linux: no puede ejecutar SIP. |
 
-### Communication with other systems
-- SIP can be controlled and monitored using HTTP GET commands.
-- With the addition of available plugins SIP can communicate with other systems via MQTT.
-- SIP can also issue Linux shell commands when a station is turned on or off. This is useful for controlling wireless remote devices and for I2C relay hats and [boards](https://www.tindie.com/products/jap/8-channel-relay-board-for-raspberry-pi-and-arduino/).
-- There is also a mobile_app plugin shipped with SIP that transmits and receives SIP settings and status information in json format.
-- The [Blinker](https://pythonhosted.org/blinker/) package that is shipped with SIP sends messages to other Python modules such as plugins to report changes in status. See the signaling_examples.py file in SIP's plugins folder for examples.
+SIP usa unos 45 MB de RAM; el Bluetooth añade unos 20 MB. Las estaciones se conectan con una placa
+de relés a los GPIO, una placa OpenSprinkler o un registro de desplazamiento (ver la
+[wiki de SIP](https://github.com/Dan-in-CA/SIP/wiki)). Fuente recomendada: 5 V / 2,5 A.
 
-### Get involved
-The motivation for developing SIP is to enable a very low cost yet sophisticated solution for the efficient use of irrigation water, an increasingly scarce resource world wide.
+## Instalación en la Raspberry Pi
 
-SIP has been greatly improved by contributions, large and small, from the user community.\
-For example all the UI language translations have been contributed by users. If you would like to contribute a language translation or update an existing one please see the [translation instructions](https://github.com/Dan-in-CA/SIP/wiki/Translation-doc) on the wiki. It is rather easy.
+```bash
+sudo apt install -y git python3
+cd /home/pi
+git clone https://github.com/tito97sp/SIP.git
+cd SIP
 
-To report a bug or contribute to the SIP project open an issue or pull request.
+sudo tools/mobile_bridge/setup.sh all     # Bluetooth + hotspot Wi-Fi + activa el plugin
+./sip_service.sh                          # instala SIP como servicio de systemd
+sudo systemctl start sip.service
+```
 
-To ask question, make suggestions and learn more about SIP please see the **Discussions** tab in this repository or visit the
- [SIP Forum](http://nosack.com/sipforum/index.php)
+- `setup.sh ble` instala solo el Bluetooth; `setup.sh hotspot [SSID] [CLAVE]` crea solo el hotspot
+  (IP 10.42.0.1). Con el hotspot, `wlan0` deja de conectarse a otras redes: usa Ethernet para el
+  mantenimiento con internet.
+- Para los relés hace falta una librería GPIO: `sudo apt install python3-rpi.gpio`, o `python3-rpi-lgpio`
+  en la Pi 5.
+- Actualizar: `git pull` y reiniciar SIP, o con el plugin *System Update*.
 
------------------------------------------------------------------
+Después, en la web de SIP (`http://<ip-de-la-pi>`): *Plugins › Mobile App Bridge*. Comprueba que el
+Bluetooth aparece como **advertising**, imprime la etiqueta QR y pégala dentro de la caja del
+controlador.
 
-GNU GPL License
+## La app móvil
+
+1. Instala el APK de la última [release](https://github.com/tito97sp/SIP-movile-app/releases).
+   Las siguientes versiones se instalan desde la propia app.
+2. *Añadir controlador › Escanear etiqueta QR*.
+3. Pulsa **Wi-Fi** o **Bluetooth** en la tarjeta del controlador.
+
+La app tiene un **modo demo** con un SIP simulado para probarla sin hardware.
+
+## Ejecutar sin servicio, o en un PC / WSL
+
+```bash
+sudo python3 -u sip.py            # a mano, puerto guardado en Options (80 por defecto)
+python3 -u sip.py --port 8080     # otro puerto para esta ejecución (sin sudo por encima de 1024)
+python3 sip.py --help
+```
+
+- Sin librería GPIO (PC, WSL) SIP funciona igual pero no activa relés: útil para probar.
+- En WSL, si la escucha IPv6 falla, crea antes `data/sd.json` con `{"htp": 8080, "htip": "0.0.0.0"}`.
+- Arranque automático sin systemd: `sudo crontab -e` y
+  `@reboot sleep 20 && cd /home/pi/SIP && python3 -u sip.py >> sip.log 2>&1`.
+- Fuera de systemd, *Restart* y los cambios de puerto reinician el proceso con los mismos argumentos.
+
+## API
+
+| Ruta | Uso |
+|------|-----|
+| `/jc`, `/js`, `/jo`, `/jn`, `/jp`, `/jl` | Estado, estaciones, opciones, nombres, programas y registro en JSON (plugin `mobile_app`) |
+| `/cv`, `/sn`, `/cr`, `/cp`, `/dp`, `/rp`, `/cl` | Control: modo, estaciones, ejecución única, programas, registro |
+| `GET /api/v1/info` | Identidad y capacidades del controlador (sin contraseña) |
+| `GET /api/v1/config` | Exporta opciones, estaciones y programas |
+| `POST /api/v1/config` | Importa una configuración completa o parcial (`?dry_run=1` solo valida) |
+
+Si la contraseña de SIP está activada, añade `pw=<contraseña>` a cada petición. El protocolo Bluetooth
+y el formato de configuración están documentados en el repositorio de la app (`docs/`).
+
+## Pruebas
+
+```bash
+python3 -m unittest discover -s tests                            # plugin y validación de importación
+python3 tests/ble_socket_sim.py --sip-port 8080 --listen 9999    # enlace BLE simulado por TCP
+```
+
+El simulador permite ejecutar las pruebas de extremo a extremo de la app contra un SIP real sin
+Bluetooth (ver `docs/testing.md` en el repositorio de la app).
+
+## Estructura
+
+| Ruta | Contenido |
+|------|-----------|
+| `sip.py` | Programa principal y bucle de riego |
+| `webpages.py`, `urls.py`, `templates/` | Interfaz web y API |
+| `plugins/` | Plugins (`mobile_bridge.py`, `_ble_bridge.py`, `mobile_app.py`…) |
+| `tools/mobile_bridge/` | `setup.sh` y documentación de la pasarela |
+| `data/` | Configuración y registro de esta instalación (no se versiona) |
+| `web/`, `cheroot/`, `blinker/`, `six.py` | Librerías incluidas |
+
+## Créditos y licencia
+
+Basado en [SIP](https://github.com/Dan-in-CA/SIP) de Dan-in-CA y su comunidad, a quienes se deben el
+núcleo, los plugins originales y las traducciones de la interfaz.
+
+Licencia GNU GPL, como el proyecto original. Las librerías incluidas mantienen sus licencias (por
+ejemplo `web/LICENSE-legacy-cgi.txt`).
