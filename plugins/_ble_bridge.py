@@ -36,6 +36,7 @@ import hashlib
 import hmac
 import json
 import os
+import sys
 import threading
 import time
 
@@ -276,6 +277,24 @@ class BridgeSession(object):
                    u"loc": loc, u"b": body})
 
 
+def no_bluetooth_reason(sys_class=u"/sys/class/bluetooth"):
+    """Why BLE cannot work on this machine, or None if it may.
+
+    On Linux every Bluetooth adapter appears as /sys/class/bluetooth/hciN. Without
+    one (a PC, WSL, a Pi Zero without W) bless would wait ~25 s for BlueZ and fail.
+    """
+    if not sys.platform.startswith(u"linux"):
+        return None
+    try:
+        adapters = [n for n in os.listdir(sys_class) if n.startswith(u"hci")]
+    except OSError:
+        adapters = []
+    if adapters:
+        return None
+    return (u"No Bluetooth adapter found (PC, WSL or board without Bluetooth): "
+            u"Bluetooth disabled, Wi-Fi/HTTP access still works")
+
+
 class BleServer(object):
     """Runs a BLE GATT peripheral with `bless` in a background thread."""
 
@@ -295,6 +314,11 @@ class BleServer(object):
         self._thread.start()
 
     def _run(self):
+        missing = no_bluetooth_reason()
+        if missing:
+            self.error = missing
+            print(u"mobile_bridge:", self.error)
+            return
         try:
             import asyncio
             from bless import (  # type: ignore
@@ -362,6 +386,10 @@ class BleServer(object):
             print(u"mobile_bridge: BLE advertising as", self.device_name)
             loop.run_forever()
         except Exception as e:
-            self.error = u"BLE server error: {}".format(e)
+            if u"org.bluez" in str(e):
+                self.error = (u"Bluetooth service (BlueZ) is not running: "
+                              u"sudo systemctl enable --now bluetooth ({})".format(e))
+            else:
+                self.error = u"BLE server error: {}".format(e)
             self.running = False
             print(u"mobile_bridge:", self.error)

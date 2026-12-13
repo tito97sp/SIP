@@ -261,5 +261,16 @@ class ConfigImportTest(unittest.TestCase):
         self.assertIn("programData", self.saved)
 
 
+class BluetoothDetectionTest(unittest.TestCase):
+    def test_no_adapter_is_reported(self):
+        if not sys.platform.startswith("linux"):
+            self.skipTest("Linux only")
+        d = tempfile.mkdtemp()
+        self.assertIn("No Bluetooth adapter", bb.no_bluetooth_reason(d))
+        self.assertIn("No Bluetooth adapter", bb.no_bluetooth_reason(os.path.join(d, "missing")))
+        os.mkdir(os.path.join(d, "hci0"))
+        self.assertIsNone(bb.no_bluetooth_reason(d))
+
+
 if __name__ == "__main__":
     unittest.main()
