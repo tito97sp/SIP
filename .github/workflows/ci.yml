@@ -30,11 +30,10 @@ jobs:
       matrix:
         # 3.9 = Raspberry Pi OS Bullseye, 3.11 = Bookworm, 3.13 = Trixie.
         python: ["3.9", "3.11", "3.13", "3.14"]
+    # Official Python images: setup-python has no 3.9 for current Ubuntu runners.
+    container: python:${{ matrix.python }}-slim
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - name: Byte-compile everything
         run: python -W error::SyntaxWarning -m compileall -q -x '/\.git/' .
       - name: Unit tests
