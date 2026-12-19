@@ -36,6 +36,17 @@ except Exception as e:
     print(_(u"Could not use git to determine date of last commit!"), e)
     ver_date = u"2015-01-09"
 
+# A package installed from the mobile app (plugins/_phone_update.py) records its
+# version here; it wins over git, whose HEAD no longer matches the files.
+try:
+    with open(u"release.json", u"r") as _f:
+        _release = json.load(_f)
+    ver_str = u"{}".format(_release[u"version"])
+    ver_date = u"{}".format(_release.get(u"date", ver_date))
+    revision = int(_release.get(u"revision", revision))
+except (IOError, OSError, ValueError, KeyError, TypeError):
+    pass
+
 #####################
 #### Global vars ####
 

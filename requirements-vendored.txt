@@ -1,0 +1,6 @@
+# Libraries bundled in this repository (not installed with pip). Listed so CI
+# can check them against known vulnerabilities (pip-audit). Update the version
+# here when a bundled copy is updated. cheroot carries no version number.
+web.py==0.51
+blinker==1.3
+six==1.17.0

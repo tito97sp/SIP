@@ -1,0 +1,21 @@
+# Lint (CI): code written for the mobile app. SIP's inherited code is not
+# linted yet; it is only byte-compiled on every supported Python.
+target-version = "py39"
+line-length = 120
+include = [
+    "plugins/_phone_update.py",
+    "plugins/_ble_bridge.py",
+    "plugins/mobile_bridge.py",
+    "tools/build_release.py",
+    "tests/*.py",
+]
+
+[lint]
+select = ["E", "F", "W", "B", "S"]
+# S101: unittest uses assert; S603/S607: fixed subprocess commands, no shell.
+# B904: "raise ... from" is not valid Python 2, which SIP still starts on.
+ignore = ["S101", "S603", "S607", "B904"]
+
+[lint.per-file-ignores]
+"tests/*" = ["S103", "S108", "S311", "E501"]
+"plugins/mobile_bridge.py" = ["F821"]  # _() is installed as a builtin by SIP
