@@ -12,6 +12,8 @@ Provides:
   * /api/v1/time    POST  set the system clock and RTC from the phone
   * /api/v1/update/{begin,chunk,apply} POST  install a SIP release package
     that the phone downloaded while it had internet (see _phone_update.py)
+  * /api/v1/changelog GET what changed in each SIP version (?since=&until=),
+    so the app can tell what an update brought
   * /api/v1/events  GET   journal of what happened (outages, rain...), so the
     app can show what is new when it connects (see _events.py)
   * A settings page (/mobile-bridge) showing the pairing QR code to print and
@@ -51,6 +53,7 @@ urls.extend([
     u"/api/v1/config", u"plugins.mobile_bridge.api_config",
     u"/api/v1/time", u"plugins.mobile_bridge.api_time",
     u"/api/v1/events", u"plugins.mobile_bridge.api_events",
+    u"/api/v1/changelog", u"plugins.mobile_bridge.api_changelog",
     u"/api/v1/update/begin", u"plugins.mobile_bridge.api_update_begin",
     u"/api/v1/update/chunk", u"plugins.mobile_bridge.api_update_chunk",
     u"/api/v1/update/apply", u"plugins.mobile_bridge.api_update_apply",
@@ -398,7 +401,8 @@ class api_info(WebPage):
             u"nbrd": gv.sd[u"nbrd"],
             u"ble": ble_status(),
             u"features": [u"config_export", u"config_import", u"ble",
-                           u"time_sync", u"package_update", u"events"],
+                           u"time_sync", u"package_update", u"events",
+                           u"changelog"],
             u"clock": _phone_update.clock_info(),
         })
         return json.dumps(info)
@@ -476,6 +480,20 @@ class api_events(ProtectedPage):
         out = journal.since(after, limit)
         out[u"ok"] = True
         return json.dumps(out)
+
+
+class api_changelog(ProtectedPage):
+    """GET ?since=<version>&until=<version>: releases newer than since (the
+    version the app saw before an update), newest first."""
+
+    def GET(self):
+        _json_headers()
+        q = web.input(since=u"", until=u"")
+        return json.dumps({
+            u"ok": True,
+            u"version": gv.ver_str,
+            u"releases": _phone_update.read_changelog(since=q.since, until=q.until),
+        })
 
 
 class api_time(ProtectedPage):

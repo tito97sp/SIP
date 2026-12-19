@@ -15,9 +15,12 @@ import time
 
 ##############################
 #### Revision information ####
+# Versions follow Semantic Versioning (major.minor.patch). CI tags each release
+# vX.Y.Z from the Conventional Commits since the previous one (tools/changelog.py).
+# A git checkout reports the last tag, plus "+N" when it is N commits past it.
 major_ver = 4
 minor_ver = 1
-old_count = 941 #  update this to reset revision number.
+old_count = 941 #  base of the old commit-count versions (4.1.N), before tags.
 
 try:
     revision = int(subprocess.check_output([u"git", u"rev-list", u"--count", u"HEAD"]))
@@ -26,6 +29,16 @@ except Exception as e:
     print(_(u"Could not use git to determine version!"), e)
     revision = 999
     ver_str = u"{}.{}.{}".format(major_ver, minor_ver, revision)
+
+try:
+    _desc = subprocess.check_output(
+        [u"git", u"describe", u"--tags", u"--match", u"v[0-9]*.[0-9]*.[0-9]*", u"--long"],
+        stderr=subprocess.STDOUT,
+    ).decode(u"utf-8").strip()  # v4.2.0-3-gabc1234
+    _tag, _ahead, _sha = _desc.rsplit(u"-", 2)
+    ver_str = _tag.lstrip(u"v") + (u"" if _ahead == u"0" else u"+" + _ahead)
+except Exception:
+    pass  # no tags (old clone): keep the commit-count version
 
 try:
     ver_date = subprocess.check_output(

@@ -43,4 +43,5 @@ web/
 !/static/docs/plugins/system_update-docs.html
 # Installed from a package sent by the mobile app (plugins/_phone_update.py)
 /release.json
+/changelog.json
 /.update/

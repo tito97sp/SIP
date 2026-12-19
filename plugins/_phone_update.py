@@ -24,6 +24,7 @@ from calendar import timegm
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -32,6 +33,8 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RELEASE_FILE = u"release.json"
+# History of releases written by the package (tools/build_release.py).
+CHANGELOG_FILE = u"changelog.json"
 MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 # Top-level names a package may never write.
 PROTECTED = (u".git", u".update", u"python")
@@ -54,6 +57,42 @@ def read_release(root=ROOT):
         return j if isinstance(j, dict) and j.get(u"version") else None
     except (IOError, OSError, ValueError):
         return None
+
+
+def _version_key(v):
+    """"v4.2.0+3" -> (4, 2, 0); None when it is not major.minor.patch."""
+    m = re.match(r"^[vV]?(\d+)\.(\d+)\.(\d+)", u"{}".format(v or u"").strip())
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def read_changelog(root=ROOT, since=u"", until=u""):
+    """Releases, newest first, newer than [since] and not newer than [until]
+    (both optional). From the installed package's changelog.json, or from git
+    on a git checkout."""
+    releases = None
+    try:
+        with open(os.path.join(root, CHANGELOG_FILE), u"r") as f:
+            releases = json.load(f).get(u"releases")
+    except (IOError, OSError, ValueError, AttributeError):
+        pass
+    if not isinstance(releases, list):
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                u"sip_changelog", os.path.join(root, u"tools", u"changelog.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            releases = mod.history(None, root)
+        except Exception:
+            releases = []
+    lo, hi = _version_key(since), _version_key(until)
+    out = []
+    for r in releases:
+        k = _version_key(r.get(u"version")) if isinstance(r, dict) else None
+        if k is None or (lo and k <= lo) or (hi and k > hi):
+            continue
+        out.append(r)
+    return out
 
 
 def _is_hex_sha256(s):

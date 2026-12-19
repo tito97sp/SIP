@@ -97,6 +97,7 @@ python3 sip.py --help
 | `GET /api/v1/info` | Identidad y capacidades del controlador (sin contraseña) |
 | `GET /api/v1/config` | Exporta opciones, estaciones y programas |
 | `POST /api/v1/config` | Importa una configuración completa o parcial (`?dry_run=1` solo valida) |
+| `GET /api/v1/changelog` | Cambios de cada versión instalada (`?since=4.1.62` solo los posteriores) |
 
 Si la contraseña de SIP está activada, añade `pw=<contraseña>` a cada petición. El protocolo Bluetooth
 y el formato de configuración están documentados en el repositorio de la app (`docs/`).
@@ -110,6 +111,28 @@ python3 tests/ble_socket_sim.py --sip-port 8080 --listen 9999    # enlace BLE si
 
 El simulador permite ejecutar las pruebas de extremo a extremo de la app contra un SIP real sin
 Bluetooth (ver `docs/testing.md` en el repositorio de la app).
+
+## Versiones y changelog
+
+Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/es/) y las versiones
+[Semantic Versioning](https://semver.org/lang/es/) (`MAJOR.MINOR.PATCH`). Las PR se fusionan con
+*squash*, así que su título es el commit que cuenta (la CI lo comprueba):
+
+| Commit | Ejemplo | Nueva versión |
+|--------|---------|---------------|
+| `feat:` | `feat: avisos de lluvia en el móvil` | minor (4.2.0 → 4.3.0) |
+| `fix:`, `perf:` | `fix(ble): reconectar tras reiniciar` | patch (4.2.0 → 4.2.1) |
+| `feat!:` o `BREAKING CHANGE:` en el cuerpo | `feat!: nuevo formato de configuración` | major (4.2.0 → 5.0.0) |
+| `docs:`, `chore:`, `ci:`, `test:`, `refactor:`, `style:`, `build:` | `docs: instalación` | ninguna |
+
+Al llegar a `master`, la CI (`release.yml`) calcula la versión con `tools/changelog.py`, crea la
+release `vX.Y.Z` con el changelog como notas y adjunta el paquete y `changelog.json`. El paquete
+lleva también el historial, que la app muestra después de actualizar el controlador.
+
+```bash
+python3 tools/changelog.py next                    # próxima versión (vacío si no toca)
+python3 tools/changelog.py notes --version 4.2.0   # notas en Markdown
+```
 
 ## Estructura
 
