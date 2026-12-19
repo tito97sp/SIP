@@ -9,6 +9,9 @@ Provides:
   * /api/v1/config  POST  batch import of a configuration (optionally dry_run)
   * A BLE GATT peripheral that tunnels the app's HTTP requests to this
     SIP instance (see plugins/_ble_bridge.py), protected by a pairing PIN.
+  * /api/v1/time    POST  set the system clock and RTC from the phone
+  * /api/v1/update/{begin,chunk,apply} POST  install a SIP release package
+    that the phone downloaded while it had internet (see _phone_update.py)
   * A settings page (/mobile-bridge) showing the pairing QR code to print and
     stick on the controller box.
 
@@ -36,11 +39,16 @@ import webpages
 from webpages import ProtectedPage, WebPage
 
 import _ble_bridge
+import _phone_update
 
 # fmt: off
 urls.extend([
     u"/api/v1/info", u"plugins.mobile_bridge.api_info",
     u"/api/v1/config", u"plugins.mobile_bridge.api_config",
+    u"/api/v1/time", u"plugins.mobile_bridge.api_time",
+    u"/api/v1/update/begin", u"plugins.mobile_bridge.api_update_begin",
+    u"/api/v1/update/chunk", u"plugins.mobile_bridge.api_update_chunk",
+    u"/api/v1/update/apply", u"plugins.mobile_bridge.api_update_apply",
     u"/mobile-bridge", u"plugins.mobile_bridge.settings_page",
     u"/mobile-bridge-save", u"plugins.mobile_bridge.save_settings",
 ])
@@ -384,7 +392,9 @@ class api_info(WebPage):
             u"upas": gv.sd[u"upas"],
             u"nbrd": gv.sd[u"nbrd"],
             u"ble": ble_status(),
-            u"features": [u"config_export", u"config_import", u"ble"],
+            u"features": [u"config_export", u"config_import", u"ble",
+                           u"time_sync", u"package_update"],
+            u"clock": _phone_update.clock_info(),
         })
         return json.dumps(info)
 
@@ -414,6 +424,85 @@ class api_config(ProtectedPage):
         applied = apply_import(plan)
         return json.dumps({u"ok": True, u"applied": applied,
                            u"config": export_config()})
+
+
+def _body_json():
+    try:
+        j = json.loads(web.data().decode(u"utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise _phone_update.UpdateError(u"invalid JSON")
+    if not isinstance(j, dict):
+        raise _phone_update.UpdateError(u"invalid JSON")
+    return j
+
+
+def _guarded(fn):
+    """JSON answer for an UpdateError instead of a server error page."""
+    _json_headers()
+    try:
+        out = fn()
+        out[u"ok"] = True
+        return json.dumps(out)
+    except _phone_update.UpdateError as e:
+        web.ctx.status = {400: u"400 Bad Request", 409: u"409 Conflict"}.get(
+            e.status, u"500 Internal Server Error")
+        out = {u"ok": False, u"error": u"{}".format(e)}
+        out.update(e.extra)
+        return json.dumps(out)
+
+
+upload = _phone_update.Upload()
+
+
+class api_time(ProtectedPage):
+    """POST {"utc": seconds}: set the system clock (and RTC) from the phone."""
+
+    def POST(self):
+        def run():
+            utc = _body_json().get(u"utc")
+            if not isinstance(utc, (int, float)) or isinstance(utc, bool) or utc < 1.6e9:
+                raise _phone_update.UpdateError(u"utc: seconds since 1970 required")
+            out = _phone_update.set_clock(utc)
+            out[u"clock"] = _phone_update.clock_info()
+            return out
+        return _guarded(run)
+
+
+class api_update_begin(ProtectedPage):
+    """POST {"version", "size", "sha256"} -> {"received": bytes already here}."""
+
+    def POST(self):
+        def run():
+            j = _body_json()
+            return {u"received": upload.begin(j.get(u"version"), j.get(u"size"), j.get(u"sha256"))}
+        return _guarded(run)
+
+
+class api_update_chunk(ProtectedPage):
+    """POST ?offset=N with a base64 body -> {"received": bytes}."""
+
+    def POST(self):
+        def run():
+            try:
+                offset = int(web.input(offset=u"-1").offset)
+            except ValueError:
+                offset = -1
+            return {u"received": upload.chunk(offset, web.data().decode(u"ascii", u"replace"))}
+        return _guarded(run)
+
+
+class api_update_apply(ProtectedPage):
+    """POST: verify, install and restart SIP. Answers before restarting."""
+
+    def POST(self):
+        def run():
+            release = _phone_update.install(upload.verified_package(),
+                                            current_version=gv.ver_str)
+            upload.discard()
+            from helpers import restart
+            restart(wait=2)  # in its own thread, after this answer is sent
+            return {u"version": release[u"version"], u"restarting": True}
+        return _guarded(run)
 
 
 class settings_page(ProtectedPage):

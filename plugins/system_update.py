@@ -123,6 +123,12 @@ def perform_update():
         except OSError as e:
             print("System update error ", e)
 
+    # A package installed from the mobile app changed tracked files behind
+    # git's back: go back to the committed files, then pull on top.
+    if os.path.exists(u"release.json"):
+        subprocess.call([u"git", u"checkout", u"--", u"."])
+        os.remove(u"release.json")
+
     command = u"git config core.filemode true"
     subprocess.call(command.split())
     

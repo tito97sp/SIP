@@ -18,6 +18,7 @@ web/
 !/plugins/plugin_manager.py
 !/plugins/mobile_bridge.py
 !/plugins/_ble_bridge.py
+!/plugins/_phone_update.py
 !/plugins/manifests/
 /plugins/manifests/*
 !/plugins/manifests/proto.manifest
@@ -39,3 +40,6 @@ web/
 /static/docs/plugins/*
 !/static/docs/plugins/proto-docs.html
 !/static/docs/plugins/system_update-docs.html
+# Installed from a package sent by the mobile app (plugins/_phone_update.py)
+/release.json
+/.update/

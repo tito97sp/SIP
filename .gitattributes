@@ -1,0 +1,3 @@
+# Not shipped in the release package (tools/build_release.py)
+.github export-ignore
+tests export-ignore

@@ -1,0 +1,57 @@
+name: Release
+
+# Every commit on master is a SIP version (major.minor.commit-count, see gv.py).
+# This publishes it as a GitHub release with the package the mobile app
+# downloads and installs on controllers without internet.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to publish the release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version is the commit count
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Tests
+        run: python3 -m unittest discover tests
+
+      - name: Build package
+        id: pkg
+        run: |
+          V=$(python3 tools/build_release.py --out dist)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          ls -l dist
+
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.pkg.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG already published"
+            exit 0
+          fi
+          gh release create "$TAG" "dist/sip-$VERSION.tar.gz" --target "$GITHUB_SHA" \
+            --title "SIP $VERSION" --generate-notes
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sip-package-${{ steps.pkg.outputs.version }}
+          path: dist/*.tar.gz
