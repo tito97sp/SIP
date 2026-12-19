@@ -1,8 +1,11 @@
 name: Release
 
-# Every commit on master is a SIP version (major.minor.commit-count, see gv.py).
-# This publishes it as a GitHub release with the package the mobile app
-# downloads and installs on controllers without internet.
+# Semantic versions from Conventional Commits (tools/changelog.py): a push to
+# master with a feat: (minor), fix:/perf: (patch) or breaking change (major)
+# since the last vX.Y.Z tag is published as a GitHub release, with its changelog
+# as the release notes, the package the mobile app installs on controllers
+# without internet, and changelog.json, which the app shows before and after
+# installing. docs:/chore:/ci:/test:/refactor: commits publish nothing.
 
 on:
   push:
@@ -21,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # the version is the commit count
+          fetch-depth: 0 # tags and commits since the last release
 
       - uses: actions/setup-python@v5
         with:
@@ -30,28 +33,44 @@ jobs:
       - name: Tests
         run: python3 -m unittest discover tests
 
+      - name: Next version
+        id: next
+        run: |
+          V=$(python3 tools/changelog.py next)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Next version: ${V:-none, no feat/fix/breaking commit since the last release}"
+
+      # Built on every run (pull requests too) to check the package.
       - name: Build package
         id: pkg
+        env:
+          NEXT: ${{ steps.next.outputs.version }}
         run: |
-          V=$(python3 tools/build_release.py --out dist)
+          V=$(python3 tools/build_release.py --out dist ${NEXT:+--version "$NEXT"})
           echo "version=$V" >> "$GITHUB_OUTPUT"
+          python3 tools/changelog.py json --version "$V" --out dist/changelog.json
+          python3 tools/changelog.py notes --version "$V" --out dist/notes.md
+          cat dist/notes.md
           ls -l dist
 
       - name: Publish release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && steps.next.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.pkg.outputs.version }}
+          VERSION: ${{ steps.next.outputs.version }}
         run: |
           TAG="v$VERSION"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "$TAG already published"
             exit 0
           fi
-          gh release create "$TAG" "dist/sip-$VERSION.tar.gz" --target "$GITHUB_SHA" \
-            --title "SIP $VERSION" --generate-notes
+          gh release create "$TAG" "dist/sip-$VERSION.tar.gz" dist/changelog.json \
+            --target "$GITHUB_SHA" --title "SIP $VERSION" --notes-file dist/notes.md
 
       - uses: actions/upload-artifact@v4
         with:
           name: sip-package-${{ steps.pkg.outputs.version }}
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/changelog.json
+            dist/notes.md
