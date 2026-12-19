@@ -4,6 +4,7 @@ target-version = "py39"
 line-length = 120
 include = [
     "plugins/_phone_update.py",
+    "plugins/_events.py",
     "plugins/_ble_bridge.py",
     "plugins/mobile_bridge.py",
     "tools/build_release.py",

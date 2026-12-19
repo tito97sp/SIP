@@ -19,6 +19,7 @@ web/
 !/plugins/mobile_bridge.py
 !/plugins/_ble_bridge.py
 !/plugins/_phone_update.py
+!/plugins/_events.py
 !/plugins/manifests/
 /plugins/manifests/*
 !/plugins/manifests/proto.manifest

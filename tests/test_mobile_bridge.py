@@ -149,7 +149,7 @@ def load_plugin(tmpdir):
     gv = types.ModuleType("gv")
     gv.sd = {"name": "Farm", "loc": "", "tz": 48, "tf": 1, "nbrd": 1, "nst": 8, "seq": 1,
              "sdt": 0, "mas": 0, "mton": 0, "mtoff": 0, "wl": 100, "lr": 100, "urs": 0,
-             "rst": 1, "lg": 1, "idd": 0, "upas": 0, "tu": "C", "htp": 80, "snlen": 32,
+             "rst": 1, "lg": 1, "idd": 0, "upas": 0, "rs": 0, "tu": "C", "htp": 80, "snlen": 32,
              "ir": [0], "iw": [0], "mo": [0], "show": [255]}
     gv.snames = ["S%02d" % (i + 1) for i in range(8)]
     gv.pd = []

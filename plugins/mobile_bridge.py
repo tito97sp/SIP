@@ -12,6 +12,8 @@ Provides:
   * /api/v1/time    POST  set the system clock and RTC from the phone
   * /api/v1/update/{begin,chunk,apply} POST  install a SIP release package
     that the phone downloaded while it had internet (see _phone_update.py)
+  * /api/v1/events  GET   journal of what happened (outages, rain...), so the
+    app can show what is new when it connects (see _events.py)
   * A settings page (/mobile-bridge) showing the pairing QR code to print and
     stick on the controller box.
 
@@ -24,6 +26,7 @@ from __future__ import print_function
 import json
 import random
 import string
+import time
 
 try:
     from urllib.parse import quote
@@ -39,6 +42,7 @@ import webpages
 from webpages import ProtectedPage, WebPage
 
 import _ble_bridge
+import _events
 import _phone_update
 
 # fmt: off
@@ -46,6 +50,7 @@ urls.extend([
     u"/api/v1/info", u"plugins.mobile_bridge.api_info",
     u"/api/v1/config", u"plugins.mobile_bridge.api_config",
     u"/api/v1/time", u"plugins.mobile_bridge.api_time",
+    u"/api/v1/events", u"plugins.mobile_bridge.api_events",
     u"/api/v1/update/begin", u"plugins.mobile_bridge.api_update_begin",
     u"/api/v1/update/chunk", u"plugins.mobile_bridge.api_update_chunk",
     u"/api/v1/update/apply", u"plugins.mobile_bridge.api_update_apply",
@@ -393,7 +398,7 @@ class api_info(WebPage):
             u"nbrd": gv.sd[u"nbrd"],
             u"ble": ble_status(),
             u"features": [u"config_export", u"config_import", u"ble",
-                           u"time_sync", u"package_update"],
+                           u"time_sync", u"package_update", u"events"],
             u"clock": _phone_update.clock_info(),
         })
         return json.dumps(info)
@@ -452,6 +457,25 @@ def _guarded(fn):
 
 
 upload = _phone_update.Upload()
+journal = _events.Journal(u"./data/events.json")
+
+
+class api_events(ProtectedPage):
+    """GET ?after=<id>&log=<journal id the app saw>: events after that id
+    (all of them when the journal was reset)."""
+
+    def GET(self):
+        _json_headers()
+        q = web.input(after=u"0", log=u"", limit=u"100")
+        try:
+            after, limit = int(q.after), max(1, min(300, int(q.limit)))
+        except ValueError:
+            after, limit = 0, 100
+        if q.log and q.log != journal.data[u"log"]:
+            after = 0
+        out = journal.since(after, limit)
+        out[u"ok"] = True
+        return json.dumps(out)
 
 
 class api_time(ProtectedPage):
@@ -462,7 +486,9 @@ class api_time(ProtectedPage):
             utc = _body_json().get(u"utc")
             if not isinstance(utc, (int, float)) or isinstance(utc, bool) or utc < 1.6e9:
                 raise _phone_update.UpdateError(u"utc: seconds since 1970 required")
+            before = time.time()
             out = _phone_update.set_clock(utc)
+            journal.clock_changed(before, utc)
             out[u"clock"] = _phone_update.clock_info()
             return out
         return _guarded(run)
@@ -532,3 +558,5 @@ class save_settings(ProtectedPage):
 
 
 _start_ble()
+journal.started(gv.ver_str)
+_events.run_background(journal, gv.ver_str, lambda: (gv.sd[u"urs"], gv.sd[u"rs"]))
