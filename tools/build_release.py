@@ -3,8 +3,8 @@
 
     python3 tools/build_release.py --out dist
 
-Writes dist/sip-<version>.tar.gz: the tracked files of HEAD (git archive, so
-.gitattributes export-ignore applies) plus release.json. The version follows
+Writes dist/sip-<version>.tar.gz: the tracked files of HEAD (git archive),
+without development folders (SKIP), plus release.json. The version follows
 SIP's own scheme, major.minor.(commit count - old_count) from gv.py, so git
 installs and package installs compare the same way. Needs full git history.
 Prints the version on stdout.
@@ -19,6 +19,9 @@ import tarfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Not shipped to controllers. (Not export-ignore in .gitattributes: GitHub's
+# source tarballs, used by CI checkouts without git, would lose them too.)
+SKIP = (".github/", "tests/")
 
 
 def git(*args):
@@ -53,7 +56,7 @@ def main():
     path = os.path.join(a.out, "sip-%s.tar.gz" % v)
     with tarfile.open(fileobj=io.BytesIO(archive)) as src, tarfile.open(path, "w:gz") as dst:
         for m in src.getmembers():
-            if m.name in ("pax_global_header", "release.json"):
+            if m.name in ("pax_global_header", "release.json") or m.name.startswith(SKIP):
                 continue
             if m.issym() or m.islnk():
                 raise SystemExit("links are not supported in packages: " + m.name)
