@@ -26,9 +26,9 @@ import random
 import string
 
 try:
-    from urllib.parse import urlencode, quote
+    from urllib.parse import quote
 except ImportError:  # Python 2
-    from urllib import urlencode, quote  # type: ignore
+    from urllib import quote  # type: ignore
 
 import gv
 from helpers import jsave
