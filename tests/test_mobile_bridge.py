@@ -159,6 +159,7 @@ def load_plugin(tmpdir):
     gv.plugin_menu = []
     helpers = types.ModuleType("helpers")
     helpers.jsave = lambda data, name: saved.append(name)
+    helpers.write_error_text = str
     sip = types.ModuleType("sip")
     sip.template_render = None
     urls = types.ModuleType("urls")

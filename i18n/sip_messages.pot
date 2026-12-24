@@ -1597,3 +1597,11 @@ msgid ""
 "Number of relays connected to the Raspberry Pi /(relay boards are commonly "
 "2, 4, 8/)"
 msgstr ""
+
+#: templates/base.html
+msgid "Something changed from another device."
+msgstr ""
+
+#: templates/base.html
+msgid "Reload"
+msgstr ""

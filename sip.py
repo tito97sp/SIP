@@ -10,6 +10,7 @@ from six.moves import range
 import ast
 from calendar import timegm
 from datetime import date
+import errno
 import i18n
 import json
 import os
@@ -45,9 +46,12 @@ def parse_args(argv):
     return args
 
 
-# Parse before importing anything that prints (so --help is clean). web.py
-# imports this file a second time as module "sip"; by then sys.argv holds no
-# options, and gv already has launch_argv, so nothing below runs twice.
+# webpages.py and the plugins do `from sip import template_render`: give them
+# this running program, not a second copy with its own app and login session.
+if __name__ == u"__main__":
+    sys.modules[u"sip"] = sys.modules[u"__main__"]
+
+# Parse before importing anything that prints (so --help is clean).
 launch_args = parse_args(sys.argv[1:])
 # Kept for restart(); removed from sys.argv because the cgi module reads
 # sys.argv[1] as a query string when a request has none.
@@ -76,7 +80,10 @@ from helpers import (
     report_running_program_change,
     report_rain_delay_change,
     schedule_stations,
+    state_rev,
     station_names,
+    unwritable_files,
+    write_error_text,
     stop_onrain,
     restart,
     convert_temp,
@@ -84,6 +91,11 @@ from helpers import (
 from ReverseProxied import ReverseProxied
 from urls import urls  # Provides access to URLs for UI pages
 import web  # the Web.py module. See webpy.org (Enables the Python SIP web interface)
+
+# Must be set before the application is created. In debug mode web.py reloads
+# every module whose file changed, inside the running process: an update that
+# replaces the files broke the web server and the state before SIP restarted.
+web.config.debug = False
 
 sys.path.append(u"./plugins")
 gv.restarted = 1
@@ -289,20 +301,43 @@ def timing_loop():
         #### End of timing loop ####
 
 
+class QuietLog(web.httpserver.LogMiddleware):
+    """Access log without the open web pages asking every few seconds whether
+    something changed (webpages.api_rev)."""
+
+    def log(self, status, environ):
+        if environ.get(u"PATH_INFO") != u"/api/rev" or not status.startswith(u"200"):
+            super(QuietLog, self).log(status, environ)
+
+
+web.httpserver.LogMiddleware = QuietLog
+
+
 class SIPApp(web.application):
     """Allow program to select HTTP port."""
 
     def run(
         self, port=gv.sd[u"htp"], ip=gv.sd[u"htip"], *middleware
     ):  # get port number from options settings
+        self.init_mapping(urls)  # plugins added theirs after the app was created
         func = self.wsgifunc(*middleware)
         func = ReverseProxied(func)
         return web.httpserver.runsimple(func, (ip, port))
 
 
+    def internalerror(self):
+        """The mobile app shows this text: say what to do when it is known."""
+        e = sys.exc_info()[1]
+        if isinstance(e, (IOError, OSError)) and e.errno in (errno.EACCES, errno.EPERM):
+            text = write_error_text(e.filename)
+            return web.HTTPError(
+                u"500 Internal Server Error",
+                {u"Content-Type": u"text/plain; charset=utf-8"}, text)
+        return web.application.internalerror(self)
+
+
 app = SIPApp(urls, globals())
 #  disableShiftRegisterOutput()
-web.config.debug = False  # Improves page load speed
 web.config._session = web.session.Session(
     app, web.session.DiskStore(u"sessions"), initializer={u"user": u"anonymous"}
 )
@@ -321,6 +356,7 @@ template_globals = {
     u"round": round,
     u"time": time,
     u"timegm": timegm,
+    u"state_rev": state_rev,
 }
 
 template_render = web.template.render(
@@ -358,6 +394,10 @@ if __name__ == u"__main__":
 
     if gv.use_gpio_pins:
         set_output()
+
+    locked = unwritable_files()
+    if locked:
+        print(u"WARNING: changes will NOT be saved. " + write_error_text(u", ".join(locked[:5])))
 
     app.notfound = lambda: web.seeother(u"/")
 

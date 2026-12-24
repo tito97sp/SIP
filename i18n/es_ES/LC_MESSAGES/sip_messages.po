@@ -1113,3 +1113,11 @@ msgstr "Modo manual no activado."
 #: SIP\webpages.py:630
 msgid "Date, Start Time, Zone, Duration, Program"
 msgstr "Fecha, Tiempo comienzo, Zona, Duración, Programa"
+
+#: templates/base.html
+msgid "Something changed from another device."
+msgstr "Algo ha cambiado desde otro dispositivo."
+
+#: templates/base.html
+msgid "Reload"
+msgstr "Recargar"

@@ -130,6 +130,9 @@ $code:
             let program = $:{json.dumps(_(u'Program'), ensure_ascii=False)};
             let idd = $:{gv.sd[u'idd']};
             let pluginVals;
+            let stateRev = "${state_rev()}";
+            let changedMsg = $:{json.dumps(_(u'Something changed from another device.'), ensure_ascii=False)};
+            let reloadMsg = $:{json.dumps(_(u'Reload'), ensure_ascii=False)};
 
             jQuery(document).ready(function(){
                 jQuery('#pluginMenu').append('<button class="execute" id="pluginMgr" type="button" onclick="window.location.href=\'' + '/plugins\'">$_(u'Manage Plugins')</button><br/>');
@@ -177,6 +180,7 @@ $code:
     </script>
     <script src="static/scripts/behaviors.js"></script>
     <script src="static/scripts/schedule.js"></script>
+    <script src="static/scripts/live.js"></script>
     <script src="static/scripts/intervalSelect.js"></script>
 </head>
 <body>

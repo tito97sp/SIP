@@ -159,13 +159,36 @@ def poweroff(wait=1, block=False):
         t.start()
 
 
+def _own_service():
+    """
+    Name of the systemd service whose main process is this one, or "".
+
+    Started by hand from a desktop terminal, SIP also runs inside some service
+    (user@1000.service, the whole user session), which is not ours to restart.
+    """
+    try:
+        pid = str(os.getpid())
+        output = subprocess.check_output([u"systemctl", u"status", pid], timeout=20)
+        unit = output.decode(u"utf-8", u"replace").split()[1]
+        if not unit.endswith(u".service"):
+            return u""
+        main = subprocess.check_output(
+            [u"systemctl", u"show", u"-p", u"MainPID", unit], timeout=20)
+        return unit if main.decode(u"utf-8", u"replace").strip() == u"MainPID=" + pid else u""
+    except Exception:
+        return u""
+
+
 def restart(wait=1, block=False):
     """
     Restarts the software from a new thread.
     Set to True at start of thread (recursive).
     """
     if block:
-        report_restart()
+        try:
+            report_restart()
+        except Exception as e:  # a plugin must not prevent the restart
+            print(u"Error in a plugin while restarting:", e)
         from gpio_pins import set_output
 
         gv.srvals = [0] * (gv.sd[u"nst"])
@@ -181,23 +204,16 @@ def restart(wait=1, block=False):
         except Exception:
             pass
         gv.restarted = 0
-        unit_name = u""
-        try:
-            pid = os.getpid()
-            command = u"systemctl status " + str(pid)
-            output = subprocess.check_output(command.split()).decode(u"utf-8", u"replace")
-            unit_name = output.split()[1]
-        except Exception:
-            pass
-        if unit_name.endswith(u".service"):
-            command = u"systemctl restart " + unit_name
-            subprocess.Popen(command.split())
-        else:
-            # Not started by systemd (manual start, cron, WSL...): restart in place
-            # with the same command line, --port included.
-            argv = getattr(gv, u"launch_argv", None) or [os.path.abspath(u"sip.py")]
-            sys.stdout.flush()
-            os.execv(sys.executable, [sys.executable, u"-u"] + argv)
+        unit_name = _own_service()
+        if unit_name:
+            subprocess.Popen([u"systemctl", u"restart", unit_name])
+            time.sleep(30)  # systemd stops this process long before
+            print(u"systemd did not restart SIP: restarting in place")
+        # Not started by systemd (manual start, cron, WSL...): restart in place
+        # with the same command line, --port included.
+        argv = getattr(gv, u"launch_argv", None) or [os.path.abspath(u"sip.py")]
+        sys.stdout.flush()
+        os.execv(sys.executable, [sys.executable, u"-u"] + argv)
     else:
         t = Thread(target=restart, args=(wait, True))
         t.start()
@@ -575,6 +591,44 @@ def jsave(data, fname):
     """
     with open(u"./data/" + fname + u".json", u"w") as f:
         json.dump(data, f, indent=4, sort_keys=True)
+
+
+def unwritable_files():
+    """
+    What SIP must write and cannot, usually because it once ran with sudo and
+    now runs without it: the files it created then belong to root.
+    """
+    paths = [u"data"]
+    if os.path.isdir(u"sessions"):
+        paths.append(u"sessions")
+    paths += [os.path.join(d, f) for d in paths for f in sorted(os.listdir(d))]
+    return [p for p in paths if not os.access(p, os.W_OK)]
+
+
+def write_error_text(path):
+    return (
+        u"SIP has no permission to write {}. Stop SIP, run: "
+        u'sudo chown -R "$USER" "{}" and start it again without sudo '
+        u"(or always start it with sudo)."
+    ).format(path, os.path.abspath(u"."))
+
+
+def state_rev():
+    """
+    Short fingerprint of what the web pages show: settings, programs, stations
+    and whether something is running. A page compares it with the one it was
+    drawn with, to notice changes made from the mobile app or another browser.
+    """
+    state = [
+        gv.ver_str,
+        dict((k, v) for k, v in gv.sd.items() if k != u"passphrase"),
+        gv.pd,
+        gv.snames,
+        # In manual mode the page has no status timer: include every station.
+        gv.sbits if gv.sd[u"mm"] else gv.pon,
+    ]
+    data = json.dumps(state, sort_keys=True, default=str)
+    return sha256(data.encode(u"utf-8")).hexdigest()[:16]
 
 
 def station_names():

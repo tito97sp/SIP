@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "plugins"))
@@ -70,6 +71,17 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(os.stat(os.path.join(self.root, "sip.py")).st_mode & 0o777, 0o754)
         with tarfile.open(os.path.join(self.root, ".update", "backup-4.1.60.tar.gz")) as bk:
             self.assertEqual(bk.extractfile("sip.py").read(), b"old")
+
+    def test_no_permission_installs_nothing(self):
+        os.mkdir(os.path.join(self.root, "templates"))
+        path = upload(self.up, make_package({"sip.py": "new", "templates/a.html": "new"}))
+        real = os.access
+        locked = os.path.join(self.root, "templates")
+        with mock.patch.object(pu.os, "access", lambda p, m: p != locked and real(p, m)):
+            with self.assertRaises(OSError) as e:
+                pu.install(path, self.root)
+        self.assertEqual(e.exception.filename, locked)
+        self.assertEqual(self.read("sip.py"), "old")
 
     def test_resume_after_drop(self):
         pkg = make_package({"sip.py": "new"})
