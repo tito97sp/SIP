@@ -25,6 +25,7 @@ Enable by making the file group-executable (Plugin Manager or
 
 from __future__ import print_function
 
+import errno
 import json
 import random
 import string
@@ -36,7 +37,7 @@ except ImportError:  # Python 2
     from urllib import quote  # type: ignore
 
 import gv
-from helpers import jsave
+from helpers import jsave, write_error_text
 from sip import template_render
 from urls import urls
 import web
@@ -458,6 +459,10 @@ def _guarded(fn):
         out = {u"ok": False, u"error": u"{}".format(e)}
         out.update(e.extra)
         return json.dumps(out)
+    except (IOError, OSError) as e:
+        web.ctx.status = u"500 Internal Server Error"
+        text = write_error_text(e.filename) if e.errno in (errno.EACCES, errno.EPERM) else u"{}".format(e)
+        return json.dumps({u"ok": False, u"error": text})
 
 
 upload = _phone_update.Upload()

@@ -62,11 +62,14 @@ class Journal(object):
 
     def _save(self):
         tmp = self.path + u".tmp"
-        with open(tmp, u"w") as f:
-            json.dump(self.data, f)
-        if os.name == u"nt" and os.path.exists(self.path):
-            os.remove(self.path)
-        os.rename(tmp, self.path)
+        try:
+            with open(tmp, u"w") as f:
+                json.dump(self.data, f)
+            if os.name == u"nt" and os.path.exists(self.path):
+                os.remove(self.path)
+            os.rename(tmp, self.path)
+        except (IOError, OSError) as e:  # the bridge works without the journal
+            print(u"mobile_bridge: cannot save the event journal:", e)
 
     def add(self, kind, **data):
         with self.lock:

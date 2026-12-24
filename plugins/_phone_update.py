@@ -21,6 +21,7 @@ from __future__ import print_function
 import base64
 import binascii
 from calendar import timegm
+import errno
 import hashlib
 import json
 import os
@@ -237,6 +238,14 @@ def install(package_path, root=ROOT, current_version=u""):
             raise UpdateError(u"invalid release.json in package")
         if not isinstance(release, dict) or not release.get(u"version"):
             raise UpdateError(u"invalid release.json in package")
+
+        # All or nothing: never leave half of the new version in place.
+        for name, _ in files:
+            d = os.path.dirname(os.path.join(root, *name.split(u"/")))
+            while not os.path.isdir(d):
+                d = os.path.dirname(d)
+            if not os.access(d, os.W_OK | os.X_OK):
+                raise OSError(errno.EACCES, u"Permission denied", d)
 
         # Back up what will be replaced, so a broken release can be undone by hand.
         upd = os.path.join(root, u".update")

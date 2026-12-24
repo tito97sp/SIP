@@ -124,7 +124,6 @@ class change_values(ProtectedPage):
         
     def change_values(self):    
         qdict = web.input()
-        print("cv qdict: ", qdict)  # - test
         if "rsn" in qdict and qdict["rsn"] == "1":
             stop_stations()
             raise web.seeother("/")
@@ -145,6 +144,8 @@ class change_values(ProtectedPage):
         elif "rd" in qdict and qdict["rd"] == "0":
             gv.sd["rdst"] = 0
         for key in list(qdict.keys()):
+            if key == "pw":  # the passphrase the mobile app logs in with
+                continue
             try:
                 gv.sd[key] = int(qdict[key])
             except Exception as e:
@@ -173,7 +174,6 @@ class change_options(ProtectedPage):
         self.change_options()
         
     def POST(self):
-        print("co post: ", web.input())
         self.change_options()           
         
     def change_options(self):    
@@ -658,6 +658,15 @@ class toggle_temp(ProtectedPage):
             gv.sd["tu"] = "C"
         jsave(gv.sd, "sd")
         raise web.seeother("/")
+
+
+class api_rev(ProtectedPage):
+    """Changes when an open web page is out of date (static/scripts/live.js)."""
+
+    def GET(self):
+        web.header("Content-Type", "application/json")
+        web.header("Cache-Control", "no-cache")
+        return json.dumps({"rev": state_rev()})
 
 
 class api_status(ProtectedPage):
